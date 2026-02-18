@@ -20,7 +20,7 @@ def get_transmission_data():
     # normalize column names
     df = df.rename(columns={c: c.strip() for c in df.columns})
     # ensure numeric
-    for col in ['pid','srcId','dstId','srcSat','dstSat','latDev','longDev','satId','elevSat','doppler']:
+    for col in ['pid','time','srcId','dstId','srcSat','dstSat','latDev','longDev','satId','elevSat','doppler']:
         if col in df.columns:
             df[col] = pd.to_numeric(df[col], errors='coerce')
     return df
@@ -35,7 +35,7 @@ if trans_df is None or trans_df.empty:
 else:
     # Controls
     src_options = sorted(trans_df['srcId'].dropna().unique().astype(int).tolist())
-    selected_src = st.multiselect('Filter by `srcId` (select none for all)', src_options, default=src_options[:6])
+    selected_src = st.multiselect('Filter by `srcId` (select none for all)', src_options) #, default=src_options[:6])
 
     elev_min = float(trans_df['elevSat'].min())
     elev_max = float(trans_df['elevSat'].max())
@@ -112,3 +112,102 @@ else:
                         color_discrete_sequence=['teal'])
     st.plotly_chart(fig_hist, use_container_width=True)
 
+    st.subheader('Doppler Analysis')
+    fig1 = px.line(
+        df,
+        x="time",
+        y="doppler",
+        color="srcId",
+        title="Doppler vs Time by Device",
+        labels={
+            "time": "Time (s)",
+            "doppler": "Doppler (Hz)",
+            "srcId": "Device ID"
+        }
+    )
+    st.plotly_chart(fig1, use_container_width=True)
+
+    fig2 = px.scatter(
+        df,
+        x="elevSat",
+        y="doppler",
+        #color="satId",
+        title="Doppler vs Elevation",
+        labels={
+            "elevSat": "Elevation (deg)",
+            "doppler": "Doppler (Hz)"
+        }
+    )
+    st.plotly_chart(fig2, use_container_width=True)
+
+    fig3 = px.histogram(
+        df,
+        x="doppler",
+        nbins=80,
+        title="Global Doppler Distribution",
+        labels={
+            "doppler": "Doppler (Hz)"
+        }
+    )
+    st.plotly_chart(fig3, use_container_width=True)
+
+    # RANGOS GLOBALES (fijos)
+    xmin = df["elevSat"].min()
+    xmax = df["elevSat"].max()
+
+    ymin = df["doppler"].min()
+    ymax = df["doppler"].max()
+
+    # Padding pequeño (3%)
+    xpad = 0.03 * (xmax - xmin)
+    ypad = 0.03 * (ymax - ymin)
+
+    fig4 = px.scatter(
+        df,
+        x="elevSat",
+        y="doppler",
+        #color="srcId",
+        #size=#"elevSat",
+        animation_frame="time",
+        hover_data=["srcId"],
+        title="Doppler vs Elevation (Animated over Time)"
+    )
+    # Ajuste fino
+    fig4.update_layout(
+        xaxis=dict(
+            range=[xmin - xpad, xmax + xpad],
+            fixedrange=True   # evita zoom raro
+        ),
+        yaxis=dict(
+            range=[ymin - ypad, ymax + ypad],
+            fixedrange=True
+        ),
+        plot_bgcolor="white",
+        margin=dict(l=40, r=20, t=60, b=40)
+    )
+
+    # Grid suave
+    fig4.update_xaxes(showgrid=True, gridcolor="lightgray")
+    fig4.update_yaxes(showgrid=True, gridcolor="lightgray")
+
+    st.plotly_chart(fig4, use_container_width=True)
+
+
+    # new_df = df.sort_values("time")
+    # new_df["passId"] = (
+    #     (new_df["elevSat"] < 3)
+    #     .astype(int)
+    #     .diff()
+    #     .ne(0)
+    #     .cumsum()
+    # )
+    # fig5 = px.scatter(
+    #     new_df,
+    #     x="elevSat",
+    #     y="doppler",
+    #     color="passId",
+    #     hover_data=["srcId", "time"],
+    #     title="Doppler vs Elevation per Pass"
+    # )
+
+    # st.plotly_chart(fig5, use_container_width=True)
